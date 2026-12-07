@@ -309,3 +309,19 @@ async def user_orders(user_id: int, limit: int = 5) -> list[dict]:
         "SELECT * FROM orders WHERE user_id=? ORDER BY id DESC LIMIT ?", (user_id, limit)
     ) as cur:
         return [_order(r) for r in await cur.fetchall()]
+
+
+# ---------- Hisobot ----------
+
+async def orders_between(start_ts: int, end_ts: int) -> list[dict]:
+    async with _db.execute(
+        "SELECT * FROM orders WHERE created_at>=? AND created_at<? ORDER BY id", (start_ts, end_ts)
+    ) as cur:
+        return [_order(r) for r in await cur.fetchall()]
+
+
+async def first_order_times() -> dict[int, int]:
+    async with _db.execute(
+        "SELECT user_id, MIN(created_at) FROM orders WHERE status!='cancelled' GROUP BY user_id"
+    ) as cur:
+        return {r[0]: r[1] for r in await cur.fetchall()}

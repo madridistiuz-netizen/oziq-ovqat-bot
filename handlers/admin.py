@@ -58,7 +58,7 @@ class VariantEdit(StatesGroup):
 def admin_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text=BTN_ADD), KeyboardButton(text=BTN_LIST)],
-                  [KeyboardButton(text=BTN_CATS)]],
+                  [KeyboardButton(text=BTN_CATS), KeyboardButton(text="📊 Hisobot")]],
         resize_keyboard=True,
     )
 
@@ -89,7 +89,8 @@ async def admin_start(message: Message, state: FSMContext):
         "🔧 <b>Admin panel</b>\n\n"
         "• <b>Mahsulot qo'shish</b> — yangi mahsulot rasmi bilan\n"
         "• <b>Mahsulotlar</b> — narxni o'zgartirish, \"tugadi\" deb belgilash, rasm almashtirish\n"
-        "• <b>Bo'limlar</b> — yangi bo'lim ochish\n\n"
+        "• <b>Bo'limlar</b> — yangi bo'lim ochish\n"
+        "• <b>Hisobot</b> — bugun / hafta / oy bo'yicha buyurtmalar, mijozlar va tushum\n\n"
         "Buyurtmalar kanalga tushadi. Mijozga javob berish uchun kanaldagi buyurtmaga reply qiling.",
         reply_markup=admin_kb(),
     )

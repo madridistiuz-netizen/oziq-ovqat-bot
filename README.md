@@ -17,6 +17,7 @@ Mijoz Mini App'da sabzavot va mevalarni tanlab savatga soladi, telefon va manzil
 - ➕ Mahsulot qo'shish: bo'lim → nom → narx → o'lchov birligi → rasm
 - 📋 Mahsulotlar: narxni o'zgartirish, ⛔ "Tugadi" / ✅ "Sotuvga qaytarish", rasm almashtirish, nomini o'zgartirish, o'chirish
 - 🗂 Bo'limlar: yangi bo'lim qo'shish yoki bo'sh bo'limni o'chirish
+- 📊 Hisobot: bugun, kecha, 7 kun, shu oy, o'tgan oy — buyurtmalar soni, mijozlar (yangi/qaytgan), onlayn buyurtmalar summasi, o'rtacha chek, eng ko'p sotilganlar, kunlar kesimida; 📥 Excel (CSV) yuklab olish
 - 🔀 Turlar: bitta mahsulot ichida bir nechta tur (masalan, Ko'katlar → Ukrop, Kashnich, Petrushka). Mahsulot kartasida **🔀 Turlar qo'shish** ni bosib, bir xabarda har bir turni yangi qatorga yozing: `Ukrop 3000`. Har bir turning narxi va "tugadi" belgisi alohida
 
 **Buyurtmalar kanali**
