@@ -26,7 +26,7 @@ DATA_DIR = os.getenv("DATA_DIR", "data")
 DB_PATH = os.path.join(DATA_DIR, "shop.db")
 PHOTO_DIR = os.path.join(DATA_DIR, "photos")
 
-SHOP_NAME = os.getenv("SHOP_NAME", "Oziq-ovqat do'koni")
+SHOP_NAME = os.getenv("SHOP_NAME", "Z BOZOR")
 CURRENCY = "so'm"
 
 # Mijoz buyurtmadan keyin necha kun ichida botga yozsa, xabari kanalga boradi

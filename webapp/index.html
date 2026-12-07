@@ -11,8 +11,8 @@
     --bg2: var(--tg-theme-secondary-bg-color, #f2f4f1);
     --text: var(--tg-theme-text-color, #16210f);
     --hint: var(--tg-theme-hint-color, #7c8577);
-    --accent: #2e9e4f;
-    --accent-dark: #22803e;
+    --accent: #2b8a3e;
+    --accent-dark: #1d5c34;
     --danger: #d9473b;
     --radius: 16px;
   }
@@ -24,7 +24,10 @@
   .hidden{display:none!important}
 
   header{position:sticky;top:0;z-index:5;background:var(--bg2);padding:12px 14px 6px}
-  .title{font-size:20px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .title{font-size:20px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:10px;color:#1d5c34}
+  .logo{width:40px;height:40px;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.15);background:#fff}
+  .banner{padding:12px 14px 0}
+  .banner img{display:block;width:100%;border-radius:var(--radius);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .search{width:100%;padding:11px 14px;border-radius:12px;border:0;background:var(--bg);outline:none;
     box-shadow:0 1px 2px rgba(0,0,0,.05)}
   .tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
@@ -95,8 +98,9 @@
 <body>
 
 <div id="catalog">
+  <div class="banner"><img src="/static/banner.jpg" alt="Z BOZOR — har kun yangi"></div>
   <header>
-    <div class="title">🛒 <span id="shopName">Do'kon</span></div>
+    <div class="title"><img class="logo" src="/static/logo.png" alt=""><span id="shopName">Z BOZOR</span></div>
     <input id="search" class="search" type="search" placeholder="🔍 Mahsulot qidirish...">
     <div id="tabs" class="tabs"></div>
   </header>

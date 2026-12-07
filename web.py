@@ -156,4 +156,5 @@ def create_app(bot: Bot) -> web.Application:
     app.router.add_get("/api/products", api_products)
     app.router.add_get("/api/photo/{pid:\\d+}", api_photo)
     app.router.add_post("/api/order", api_order)
+    app.router.add_static("/static", os.path.join(WEBAPP_DIR, "static"))
     return app
