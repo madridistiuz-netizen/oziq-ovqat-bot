@@ -325,3 +325,14 @@ async def first_order_times() -> dict[int, int]:
         "SELECT user_id, MIN(created_at) FROM orders WHERE status!='cancelled' GROUP BY user_id"
     ) as cur:
         return {r[0]: r[1] for r in await cur.fetchall()}
+
+
+async def meta_get(key: str) -> str | None:
+    async with _db.execute("SELECT value FROM meta WHERE key=?", (key,)) as cur:
+        r = await cur.fetchone()
+        return r[0] if r else None
+
+
+async def meta_set(key: str, value: str) -> None:
+    await _db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)", (key, value))
+    await _db.commit()

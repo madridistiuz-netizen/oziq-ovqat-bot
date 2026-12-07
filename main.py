@@ -10,6 +10,7 @@ from aiohttp import web
 import db
 from config import ADMIN_IDS, BOT_TOKEN, ORDERS_CHANNEL_ID, PORT, WEBAPP_URL
 from handlers import routers
+from handlers.stats import daily_report_loop
 from web import create_app
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -46,10 +47,12 @@ async def main():
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     log.info("Veb-server %s portda ishga tushdi. Mini App: %s", PORT, WEBAPP_URL)
 
+    report_task = asyncio.create_task(daily_report_loop(bot))
     try:
         await bot.delete_webhook(drop_pending_updates=False)
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
+        report_task.cancel()
         await runner.cleanup()
         await db.close_db()
         await bot.session.close()

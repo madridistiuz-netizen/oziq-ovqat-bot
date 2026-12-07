@@ -33,3 +33,7 @@ CURRENCY = "so'm"
 CLIENT_CHAT_DAYS = int(os.getenv("CLIENT_CHAT_DAYS", "3"))
 
 UNITS = ["kg", "dona", "bog'", "litr", "qadoq"]
+
+# Kunlik hisobot: vaqt (Toshkent) va kimga — admins | channel | both | off
+REPORT_TIME = os.getenv("REPORT_TIME", "22:00").strip()
+REPORT_TO = os.getenv("REPORT_TO", "admins").strip().lower()

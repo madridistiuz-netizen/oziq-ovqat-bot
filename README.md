@@ -18,6 +18,7 @@ Mijoz Mini App'da sabzavot va mevalarni tanlab savatga soladi, telefon va manzil
 - 📋 Mahsulotlar: narxni o'zgartirish, ⛔ "Tugadi" / ✅ "Sotuvga qaytarish", rasm almashtirish, nomini o'zgartirish, o'chirish
 - 🗂 Bo'limlar: yangi bo'lim qo'shish yoki bo'sh bo'limni o'chirish
 - 📊 Hisobot: bugun, kecha, 7 kun, shu oy, o'tgan oy — buyurtmalar soni, mijozlar (yangi/qaytgan), onlayn buyurtmalar summasi, o'rtacha chek, eng ko'p sotilganlar, kunlar kesimida; 📥 Excel (CSV) yuklab olish
+- 🌙 Har kuni 22:00 da kunlik hisobot adminlarga avtomatik keladi
 - 🔀 Turlar: bitta mahsulot ichida bir nechta tur (masalan, Ko'katlar → Ukrop, Kashnich, Petrushka). Mahsulot kartasida **🔀 Turlar qo'shish** ni bosib, bir xabarda har bir turni yangi qatorga yozing: `Ukrop 3000`. Har bir turning narxi va "tugadi" belgisi alohida
 
 **Buyurtmalar kanali**
@@ -49,6 +50,8 @@ Narxlar har doim serverda qayta hisoblanadi. Mini App so'rovlari Telegram imzosi
 | `ORDERS_CHANNEL_ID` | `-1001234567890` | buyurtmalar kanali |
 | `DATA_DIR` | `/data` | Volume yo'li |
 | `WEBAPP_URL` | `https://xxx.up.railway.app` | bo'sh qolsa, Railway domeni avtomatik olinadi |
+| `REPORT_TIME` | `22:00` | kunlik avtomatik hisobot vaqti (Toshkent) |
+| `REPORT_TO` | `admins` | hisobot kimga: `admins`, `channel`, `both` yoki `off` |
 | `SHOP_NAME` | `Oziq-ovqat do'koni` | Mini App sarlavhasi |
 
 Bot ishga tushganda chat menyusiga "🛒 Do'kon" tugmasini o'zi qo'yadi.
