@@ -33,6 +33,10 @@ async def health(request: web.Request):
 
 async def api_products(request: web.Request):
     cats = await db.get_categories()
+    variants: dict[int, list] = {}
+    for v in await db.get_variants():
+        variants.setdefault(v["product_id"], []).append(
+            {"id": v["id"], "name": v["name"], "price": v["price"], "available": bool(v["available"])})
     products = []
     for p in await db.get_products():
         products.append({
@@ -44,6 +48,7 @@ async def api_products(request: web.Request):
             "emoji": p["emoji"] or "",
             "available": bool(p["available"]),
             "photo": f"/api/photo/{p['id']}?v={p['photo_unique_id']}" if p["photo_file_id"] else None,
+            "variants": variants.get(p["id"], []),
         })
     return web.json_response({
         "shop": SHOP_NAME,
@@ -112,19 +117,33 @@ async def api_order(request: web.Request):
         try:
             pid = int(it["id"])
             qty = float(it["qty"])
+            vid = int(it["variant_id"]) if it.get("variant_id") is not None else None
         except (KeyError, TypeError, ValueError):
             return _err("Savatda xato bor")
+        key = f"{pid}:{vid}" if vid else str(pid)
         p = await db.get_product(pid)
         if not p or not p["available"]:
-            unavailable.append(pid)
+            unavailable.append(key)
+            continue
+        has_variants = bool(await db.get_variants(pid))
+        name, price = p["name"], p["price"]
+        if has_variants:
+            v = await db.get_variant(vid) if vid else None
+            if not v or v["product_id"] != pid or not v["available"]:
+                unavailable.append(key)
+                continue
+            name, price = f"{p['name']} — {v['name']}", v["price"]
+        elif vid:
+            unavailable.append(key)
             continue
         step = _step(p["unit"])
         qty = round(qty / step) * step
         if qty <= 0 or qty > 1000:
             continue
-        s = int(round(p["price"] * qty))
+        s = int(round(price * qty))
         total += s
-        items.append({"id": pid, "name": p["name"], "unit": p["unit"], "price": p["price"], "qty": qty, "sum": s})
+        items.append({"id": pid, "variant_id": vid if has_variants else None, "name": name,
+                      "unit": p["unit"], "price": price, "qty": qty, "sum": s})
 
     if unavailable:
         return _err("Ba'zi mahsulotlar hozir mavjud emas — ular savatdan olib tashlandi", 409,

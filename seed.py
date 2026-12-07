@@ -1,5 +1,7 @@
 # Birlamchi mahsulotlar. Narxlar taxminiy — admin bot orqali o'zgartiradi.
-# (nomi, narxi so'mda, o'lchov birligi, emoji)
+# (nomi, narxi so'mda, o'lchov birligi, emoji[, [(tur nomi, narxi), ...]])
+
+KOKAT_VARIANTS = ["Ukrop", "Kashnich", "Petrushka", "Rayhon", "Yalpiz", "Ko'k piyoz"]
 
 SEED = [
     ("Sabzavotlar", "🥕", [
@@ -14,7 +16,7 @@ SEED = [
         ("Sarimsoq", 25000, "kg", "🧄"),
         ("Baqlajon", 10000, "kg", "🍆"),
         ("Lavlagi", 5000, "kg", "🟣"),
-        ("Ko'katlar (ukrop, kashnich)", 3000, "bog'", "🌿"),
+        ("Ko'katlar", 3000, "bog'", "🌿", [(n, 3000) for n in KOKAT_VARIANTS]),
     ]),
     ("Mevalar", "🍎", [
         ("Olma", 12000, "kg", "🍎"),

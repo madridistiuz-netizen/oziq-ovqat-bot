@@ -55,7 +55,7 @@
   .stepper{margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:var(--bg2);
     border-radius:12px;overflow:hidden}
   .stepper button{width:40px;height:38px;font-size:20px;font-weight:700;color:var(--accent)}
-  .stepper span{font-weight:700}
+  .stepper span{font-weight:700;white-space:nowrap}
   .empty{grid-column:1/-1;text-align:center;color:var(--hint);padding:40px 0}
 
   .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
@@ -75,7 +75,8 @@
   .row .info{flex:1;min-width:0}
   .row .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row .info small{color:var(--hint)}
-  .row .stepper{margin:0;width:118px}
+  .row .stepper{margin:0;width:132px;flex:0 0 132px}
+  .row .stepper span{font-size:14px}
   .row .stepper button{width:36px;height:34px}
   .total{display:flex;justify-content:space-between;font-weight:700;font-size:17px;padding:14px 0}
   label{display:block;font-size:13px;color:var(--hint);margin:12px 0 6px}
@@ -93,6 +94,21 @@
   .done h2{margin:12px 0 8px}
   .done p{color:var(--hint);line-height:1.45}
   .loader{text-align:center;padding:80px 0;color:var(--hint)}
+  .card .kinds{color:var(--hint);font-size:13px}
+  .add.picked{background:#e6f3e9;color:var(--accent-dark)}
+  .sheet{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+  .sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+  .sheet-box{position:relative;background:var(--bg);border-radius:20px 20px 0 0;max-height:85vh;display:flex;
+    flex-direction:column;padding:16px 16px calc(14px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+  .sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .sheet-head b{display:block;font-size:18px}
+  .sheet-head small{color:var(--hint)}
+  .sheet-head .x{margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--bg2);font-size:16px}
+  .sheet-list{overflow-y:auto;margin:4px -4px 10px;padding:0 4px}
+  .sheet-list .row .add{margin:0;width:132px;flex:0 0 132px;padding:8px}
+  .row.off .info b{color:var(--hint)}
+  .row .tag{color:var(--danger);font-size:12px;font-weight:600}
 </style>
 </head>
 <body>
@@ -142,13 +158,27 @@
   </div>
 </div>
 
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <div class="row" style="padding:0;border:0"><div class="thumb" id="sheetThumb"></div></div>
+      <div><b id="sheetName"></b><small>Turini tanlang va miqdorini belgilang</small></div>
+      <button class="x" data-close="1" type="button">✕</button>
+    </div>
+    <div class="sheet-list" id="sheetList"></div>
+    <button class="add" data-close="1" type="button" id="sheetDone">Tayyor</button>
+  </div>
+</div>
+
 <div class="bar" id="bar"><button id="barBtn" type="button"><span id="barLeft">🛒 Savat</span><span id="barRight"></span></button></div>
 
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 
-const state = { categories: [], products: [], byId: {}, cat: null, cart: {}, view: "catalog", sending: false };
+// Savat kaliti: "mahsulotId" yoki turi bo'lsa "mahsulotId:turId"
+const state = { categories: [], products: [], byId: {}, cat: null, cart: {}, view: "catalog", sheet: null, sending: false };
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/ |,/g, " ") + " so'm";
 const step = p => p.unit === "kg" ? 0.5 : 1;
@@ -159,7 +189,29 @@ function store(key, val) {
   try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || "null");
         localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; }
 }
-function haptic(type) { try { tg && tg.HapticFeedback.impactOccurred(type || "light"); } catch (e) {} }
+function haptic() { try { tg && tg.HapticFeedback.impactOccurred("light"); } catch (e) {} }
+
+function line(key) {
+  const [pid, vid] = String(key).split(":");
+  const p = state.byId[pid];
+  if (!p) return null;
+  if (vid) {
+    const v = p.variants.find(x => String(x.id) === vid);
+    if (!v) return null;
+    return { key, p, v, name: p.name, sub: v.name, price: v.price, available: p.available && v.available };
+  }
+  if (p.variants.length) return null;
+  return { key, p, name: p.name, sub: "", price: p.price, available: p.available };
+}
+const hasKinds = p => p.variants.length > 0;
+const pAvailable = p => p.available && (!hasKinds(p) || p.variants.some(v => v.available));
+function minPrice(p) {
+  if (!hasKinds(p)) return { price: p.price, from: false };
+  const prices = p.variants.filter(v => v.available).map(v => v.price);
+  const all = prices.length ? prices : p.variants.map(v => v.price);
+  const mn = Math.min(...all);
+  return { price: mn, from: all.some(x => x !== mn) };
+}
 
 async function load() {
   try {
@@ -168,17 +220,15 @@ async function load() {
     state.categories = data.categories;
     state.products = data.products;
     state.byId = Object.fromEntries(data.products.map(p => [p.id, p]));
-    $("shopName").textContent = data.shop;
-    document.title = data.shop;
+    if (data.shop) { $("shopName").textContent = data.shop; document.title = data.shop; }
   } catch (e) {
     $("grid").innerHTML = '<div class="empty">Internet bilan muammo. Qayta oching.</div>';
     return;
   }
-  // Saqlangan savat: yo'q yoki tugagan mahsulotlarni olib tashlash
   const saved = store("cart_v1") || {};
-  for (const [id, q] of Object.entries(saved)) {
-    const p = state.byId[id];
-    if (p && p.available && q > 0) state.cart[id] = q;
+  for (const [k, q] of Object.entries(saved)) {
+    const l = line(k);
+    if (l && l.available && q > 0) state.cart[k] = q;
   }
   const prof = store("profile_v1") || {};
   const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -199,85 +249,130 @@ function thumb(p) {
   return p.photo ? `<img src="${p.photo}" loading="lazy" alt="">` : esc(p.emoji || "🛍");
 }
 
+function stepper(key, q, unit) {
+  return `<div class="stepper"><button data-dec="${key}">−</button><span>${qtyStr(q)} ${esc(unit)}</span><button data-inc="${key}">+</button></div>`;
+}
+
 function controls(p) {
+  if (!pAvailable(p)) return `<button class="add" disabled>Vaqtincha yo'q</button>`;
+  if (hasKinds(p)) {
+    const picked = p.variants.filter(v => state.cart[p.id + ":" + v.id]).length;
+    return picked
+      ? `<button class="add picked" data-open="${p.id}">✓ ${picked} xil tanlandi</button>`
+      : `<button class="add" data-open="${p.id}">Turini tanlash</button>`;
+  }
   const q = state.cart[p.id] || 0;
-  if (!p.available) return `<button class="add" disabled>Vaqtincha yo'q</button>`;
   if (!q) return `<button class="add" data-add="${p.id}">Savatga</button>`;
-  return `<div class="stepper"><button data-dec="${p.id}">−</button><span>${qtyStr(q)} ${esc(p.unit)}</span><button data-inc="${p.id}">+</button></div>`;
+  return stepper(p.id, q, p.unit);
+}
+
+function matches(p, t) {
+  return p.name.toLowerCase().includes(t) || p.variants.some(v => v.name.toLowerCase().includes(t));
 }
 
 function renderGrid() {
   const qtext = $("search").value.trim().toLowerCase();
-  let list = state.products;
-  if (qtext) list = list.filter(p => p.name.toLowerCase().includes(qtext));
-  else list = list.filter(p => p.category_id === state.cat);
-  // Bor mahsulotlar oldinda
-  list = [...list].sort((a, b) => (b.available - a.available));
+  let list = qtext ? state.products.filter(p => matches(p, qtext)) : state.products.filter(p => p.category_id === state.cat);
+  list = [...list].sort((a, b) => (pAvailable(b) - pAvailable(a)));
   if (!list.length) { $("grid").innerHTML = '<div class="empty">Bu yerda hozircha mahsulot yo\'q</div>'; return; }
-  $("grid").innerHTML = list.map(p => `
-    <div class="card ${p.available ? "" : "off"}" id="card-${p.id}">
-      ${p.available ? "" : '<div class="badge">Tugagan</div>'}
-      <div class="img">${thumb(p)}</div>
+  $("grid").innerHTML = list.map(p => {
+    const mp = minPrice(p), ok = pAvailable(p);
+    return `
+    <div class="card ${ok ? "" : "off"}" id="card-${p.id}">
+      ${ok ? "" : '<div class="badge">Tugagan</div>'}
+      <div class="img" ${hasKinds(p) && ok ? `data-open="${p.id}"` : ""}>${thumb(p)}</div>
       <div class="body">
-        <div class="name">${esc(p.name)}</div>
-        <div class="price">${fmt(p.price)} <small>/ ${esc(p.unit)}</small></div>
+        <div class="name">${esc(p.name)}${hasKinds(p) ? `<div class="kinds">${p.variants.length} xil</div>` : ""}</div>
+        <div class="price">${fmt(mp.price)}${mp.from ? " dan" : ""} <small>/ ${esc(p.unit)}</small></div>
         <div class="ctl">${controls(p)}</div>
       </div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
 }
 
-function updateCard(id) {
-  const card = document.querySelector(`#card-${id} .ctl`);
-  if (card) card.innerHTML = controls(state.byId[id]);
+function updateCard(pid) {
+  const el = document.querySelector(`#card-${pid} .ctl`);
+  if (el) el.innerHTML = controls(state.byId[pid]);
 }
 
 function cartTotal() {
   let sum = 0, count = 0;
-  for (const [id, q] of Object.entries(state.cart)) { const p = state.byId[id]; if (p) { sum += p.price * q; count++; } }
+  for (const [k, q] of Object.entries(state.cart)) { const l = line(k); if (l) { sum += l.price * q; count++; } }
   return { sum, count };
 }
 
 function renderBar() {
   const { sum, count } = cartTotal();
-  if (state.view === "done") { $("bar").classList.add("hidden"); return; }
+  const hide = state.view === "done" || count === 0 || state.sheet !== null;
+  $("bar").classList.toggle("hidden", hide);
   if (state.view === "catalog") {
-    $("bar").classList.toggle("hidden", count === 0);
     $("barLeft").textContent = `🛒 Savat (${count})`;
-    $("barRight").textContent = fmt(sum);
   } else {
-    $("bar").classList.toggle("hidden", count === 0);
     $("barLeft").textContent = state.sending ? "Yuborilmoqda..." : "✅ Buyurtma berish";
-    $("barRight").textContent = fmt(sum);
-    $("barBtn").disabled = state.sending;
   }
+  $("barRight").textContent = fmt(sum);
+  $("barBtn").disabled = state.sending;
 }
 
-function changeQty(id, dir) {
-  const p = state.byId[id];
-  if (!p || !p.available) return;
-  const s = step(p);
-  let q = (state.cart[id] || 0) + dir * s;
-  if (dir > 0 && !state.cart[id]) q = p.unit === "kg" ? 1 : 1;
+function changeQty(key, dir) {
+  const l = line(key);
+  if (!l || !l.available) return;
+  const s = step(l.p);
+  let q = state.cart[key] ? state.cart[key] + dir * s : (dir > 0 ? 1 : 0);
   q = Math.round(q * 10) / 10;
-  if (q <= 0) delete state.cart[id]; else state.cart[id] = Math.min(q, 999);
+  if (q <= 0) delete state.cart[key]; else state.cart[key] = Math.min(q, 999);
   store("cart_v1", state.cart);
   haptic();
-  updateCard(id);
+  updateCard(l.p.id);
+  if (state.sheet !== null) renderSheet();
   if (state.view === "cart") renderCart();
   renderBar();
 }
 
+// Turlar oynasi
+function openSheet(pid) {
+  state.sheet = Number(pid);
+  const p = state.byId[pid];
+  $("sheetThumb").innerHTML = thumb(p);
+  $("sheetName").textContent = p.name;
+  renderSheet();
+  $("sheet").classList.remove("hidden");
+  if (tg && tg.BackButton) tg.BackButton.show();
+  renderBar();
+}
+function closeSheet() {
+  state.sheet = null;
+  $("sheet").classList.add("hidden");
+  if (tg && tg.BackButton && state.view !== "cart") tg.BackButton.hide();
+  renderBar();
+}
+function renderSheet() {
+  const p = state.byId[state.sheet];
+  const list = [...p.variants].sort((a, b) => b.available - a.available);
+  $("sheetList").innerHTML = list.map(v => {
+    const key = p.id + ":" + v.id, q = state.cart[key] || 0, ok = p.available && v.available;
+    const ctl = !ok ? '<span class="tag">Tugagan</span>'
+      : q ? stepper(key, q, p.unit) : `<button class="add" data-add="${key}">+ Qo'shish</button>`;
+    return `<div class="row ${ok ? "" : "off"}">
+      <div class="info"><b>${esc(v.name)}</b><small>${fmt(v.price)} / ${esc(p.unit)}${q ? " · " + fmt(v.price * q) : ""}</small></div>
+      ${ctl}
+    </div>`;
+  }).join("");
+  const picked = p.variants.reduce((s, v) => s + (state.cart[p.id + ":" + v.id] ? v.price * state.cart[p.id + ":" + v.id] : 0), 0);
+  $("sheetDone").textContent = picked ? `Tayyor · ${fmt(picked)}` : "Tayyor";
+}
+
 function renderCart() {
-  const ids = Object.keys(state.cart);
-  if (!ids.length) {
+  const keys = Object.keys(state.cart).filter(k => line(k));
+  if (!keys.length) {
     $("cartList").innerHTML = '<div class="empty" style="padding:24px 0">Savat bo\'sh</div>';
   } else {
-    $("cartList").innerHTML = ids.map(id => {
-      const p = state.byId[id], q = state.cart[id];
+    $("cartList").innerHTML = keys.map(k => {
+      const l = line(k), q = state.cart[k];
       return `<div class="row">
-        <div class="thumb">${thumb(p)}</div>
-        <div class="info"><b>${esc(p.name)}</b><small>${fmt(p.price)} / ${esc(p.unit)} · ${fmt(p.price * q)}</small></div>
-        <div class="stepper"><button data-dec="${p.id}">−</button><span>${qtyStr(q)} ${esc(p.unit)}</span><button data-inc="${p.id}">+</button></div>
+        <div class="thumb">${thumb(l.p)}</div>
+        <div class="info"><b>${esc(l.sub || l.name)}</b><small>${l.sub ? esc(l.name) + " · " : ""}${fmt(l.price * q)}</small></div>
+        ${stepper(k, q, l.p.unit)}
       </div>`;
     }).join("");
   }
@@ -285,6 +380,7 @@ function renderCart() {
 }
 
 function show(view) {
+  if (state.sheet !== null) closeSheet();
   state.view = view;
   $("catalog").classList.toggle("hidden", view !== "catalog");
   $("cart").classList.toggle("hidden", view !== "cart");
@@ -312,7 +408,10 @@ async function submitOrder() {
   if (address.length < 5) return showErr("Manzilni to'liqroq yozing");
   if (!tg || !tg.initData) return showErr("Do'konni Telegram bot orqali oching");
   store("profile_v1", { name, phone, address });
-  const items = Object.entries(state.cart).map(([id, qty]) => ({ id: Number(id), qty }));
+  const items = Object.entries(state.cart).filter(([k]) => line(k)).map(([k, qty]) => {
+    const [id, vid] = k.split(":");
+    return { id: Number(id), variant_id: vid ? Number(vid) : null, qty };
+  });
   state.sending = true; renderBar();
   try {
     const r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -320,7 +419,11 @@ async function submitOrder() {
     const data = await r.json();
     if (!data.ok) {
       if (data.unavailable) {
-        for (const id of data.unavailable) { delete state.cart[id]; if (state.byId[id]) state.byId[id].available = false; }
+        for (const k of data.unavailable) {
+          delete state.cart[k];
+          const [pid, vid] = String(k).split(":"), p = state.byId[pid];
+          if (p) { if (vid) { const v = p.variants.find(x => String(x.id) === vid); if (v) v.available = false; } else p.available = false; }
+        }
         store("cart_v1", state.cart); renderCart();
       }
       showErr(data.error || "Xatolik yuz berdi");
@@ -337,10 +440,11 @@ async function submitOrder() {
   }
 }
 
-// Hodisalar
 document.addEventListener("click", e => {
-  const t = e.target.closest("button");
+  const t = e.target.closest("[data-cat],[data-add],[data-inc],[data-dec],[data-open],[data-close]");
   if (!t) return;
+  if (t.dataset.close) return closeSheet();
+  if (t.dataset.open) return openSheet(t.dataset.open);
   if (t.dataset.cat) { state.cat = Number(t.dataset.cat); $("search").value = ""; renderTabs(); renderGrid(); return; }
   if (t.dataset.add) return changeQty(t.dataset.add, 1);
   if (t.dataset.inc) return changeQty(t.dataset.inc, 1);
@@ -350,7 +454,7 @@ $("search").addEventListener("input", renderGrid);
 $("barBtn").addEventListener("click", () => state.view === "catalog" ? show("cart") : submitOrder());
 $("backBtn").addEventListener("click", () => show("catalog"));
 $("closeBtn").addEventListener("click", () => tg ? tg.close() : show("catalog"));
-if (tg && tg.BackButton) tg.BackButton.onClick(() => show("catalog"));
+if (tg && tg.BackButton) tg.BackButton.onClick(() => state.sheet !== null ? closeSheet() : show("catalog"));
 
 $("sharePhone").addEventListener("click", () => {
   if (!tg || !tg.requestContact) return showErr("Raqamni qo'lda kiriting");

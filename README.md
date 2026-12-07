@@ -6,7 +6,8 @@ Mijoz Mini App'da sabzavot va mevalarni tanlab savatga soladi, telefon va manzil
 
 **Mijoz uchun (Mini App)**
 - Alohida bo'limlar: 🥕 Sabzavotlar, 🍎 Mevalar (admin yangi bo'lim qo'sha oladi)
-- Rasmli mahsulot kartalari, qidiruv
+- Rasmli mahsulot kartalari, qidiruv (tur nomi bo'yicha ham)
+- Turli mahsulot (masalan, Ko'katlar) bitta karta bo'ladi, bosilganda turlar ro'yxati ochiladi
 - Savat: kg uchun 0.5 qadam, dona/bog' uchun 1 qadam
 - Tugagan mahsulot "Tugagan" belgisi bilan ko'rinadi, uni savatga qo'shib bo'lmaydi
 - Rasmiylashtirish: ism, telefon (📱 Ulashish tugmasi bilan), manzil, izoh
@@ -16,6 +17,7 @@ Mijoz Mini App'da sabzavot va mevalarni tanlab savatga soladi, telefon va manzil
 - ➕ Mahsulot qo'shish: bo'lim → nom → narx → o'lchov birligi → rasm
 - 📋 Mahsulotlar: narxni o'zgartirish, ⛔ "Tugadi" / ✅ "Sotuvga qaytarish", rasm almashtirish, nomini o'zgartirish, o'chirish
 - 🗂 Bo'limlar: yangi bo'lim qo'shish yoki bo'sh bo'limni o'chirish
+- 🔀 Turlar: bitta mahsulot ichida bir nechta tur (masalan, Ko'katlar → Ukrop, Kashnich, Petrushka). Mahsulot kartasida **🔀 Turlar qo'shish** ni bosib, bir xabarda har bir turni yangi qatorga yozing: `Ukrop 3000`. Har bir turning narxi va "tugadi" belgisi alohida
 
 **Buyurtmalar kanali**
 - Har bir buyurtma: mahsulotlar, jami summa, ism, telefon, manzil, mijozning Telegram havolasi

@@ -5,7 +5,7 @@ import time
 import aiosqlite
 
 from config import DB_PATH, PHOTO_DIR
-from seed import SEED
+from seed import KOKAT_VARIANTS, SEED
 
 _db: aiosqlite.Connection | None = None
 
@@ -44,6 +44,18 @@ CREATE TABLE IF NOT EXISTS orders (
     channel_msg_id INTEGER,
     created_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS variants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    name TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    available INTEGER NOT NULL DEFAULT 1,
+    sort INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
 CREATE TABLE IF NOT EXISTS msg_map (
     channel_msg_id INTEGER PRIMARY KEY,
     order_id INTEGER NOT NULL
@@ -63,6 +75,7 @@ async def init_db() -> None:
         (count,) = await cur.fetchone()
     if count == 0:
         await _seed()
+    await _migrate()
 
 
 async def close_db() -> None:
@@ -77,11 +90,33 @@ async def _seed() -> None:
             "INSERT INTO categories(name, emoji, sort) VALUES (?,?,?)", (cat_name, cat_emoji, ci)
         )
         cid = cur.lastrowid
-        for pi, (name, price, unit, emoji) in enumerate(products):
-            await _db.execute(
+        for pi, item in enumerate(products):
+            name, price, unit, emoji = item[:4]
+            cur = await _db.execute(
                 "INSERT INTO products(category_id,name,price,unit,emoji,sort,created_at) VALUES (?,?,?,?,?,?,?)",
                 (cid, name, price, unit, emoji, pi, now),
             )
+            for vi, (vname, vprice) in enumerate(item[4] if len(item) > 4 else []):
+                await _db.execute("INSERT INTO variants(product_id,name,price,sort) VALUES (?,?,?,?)",
+                                  (cur.lastrowid, vname, vprice, vi))
+    await _db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES ('kokat_variants','1')")
+    await _db.commit()
+
+
+async def _migrate() -> None:
+    """Eski bazada "Ko'katlar (ukrop, kashnich)" bo'lsa — bitta "Ko'katlar" ga aylantirib, turlar qo'shamiz."""
+    async with _db.execute("SELECT value FROM meta WHERE key='kokat_variants'") as cur:
+        if await cur.fetchone():
+            return
+    async with _db.execute("SELECT id, price FROM products WHERE name=?", ("Ko'katlar (ukrop, kashnich)",)) as cur:
+        row = await cur.fetchone()
+    if row:
+        pid, price = row["id"], row["price"]
+        await _db.execute("UPDATE products SET name=? WHERE id=?", ("Ko'katlar", pid))
+        for vi, vname in enumerate(KOKAT_VARIANTS):
+            await _db.execute("INSERT INTO variants(product_id,name,price,sort) VALUES (?,?,?,?)",
+                              (pid, vname, price, vi))
+    await _db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES ('kokat_variants','1')")
     await _db.commit()
 
 
@@ -165,7 +200,50 @@ async def update_product(pid: int, **fields) -> None:
 
 
 async def delete_product(pid: int) -> None:
+    await _db.execute("DELETE FROM variants WHERE product_id=?", (pid,))
     await _db.execute("DELETE FROM products WHERE id=?", (pid,))
+    await _db.commit()
+
+
+# ---------- Turlar (variantlar) ----------
+
+async def get_variants(product_id: int | None = None) -> list[dict]:
+    if product_id is None:
+        sql, args = "SELECT * FROM variants ORDER BY product_id, sort, id", ()
+    else:
+        sql, args = "SELECT * FROM variants WHERE product_id=? ORDER BY sort, id", (product_id,)
+    async with _db.execute(sql, args) as cur:
+        return _rows(await cur.fetchall())
+
+
+async def get_variant(vid: int) -> dict | None:
+    async with _db.execute("SELECT * FROM variants WHERE id=?", (vid,)) as cur:
+        r = await cur.fetchone()
+        return dict(r) if r else None
+
+
+async def add_variant(product_id: int, name: str, price: int) -> int:
+    async with _db.execute(
+        "SELECT COALESCE(MAX(sort),0)+1 FROM variants WHERE product_id=?", (product_id,)
+    ) as cur:
+        (sort,) = await cur.fetchone()
+    cur = await _db.execute("INSERT INTO variants(product_id,name,price,sort) VALUES (?,?,?,?)",
+                            (product_id, name, price, sort))
+    await _db.commit()
+    return cur.lastrowid
+
+
+async def update_variant(vid: int, **fields) -> None:
+    fields = {k: v for k, v in fields.items() if k in {"name", "price", "available"}}
+    if not fields:
+        return
+    sets = ", ".join(f"{k}=?" for k in fields)
+    await _db.execute(f"UPDATE variants SET {sets} WHERE id=?", (*fields.values(), vid))
+    await _db.commit()
+
+
+async def delete_variant(vid: int) -> None:
+    await _db.execute("DELETE FROM variants WHERE id=?", (vid,))
     await _db.commit()
 
 

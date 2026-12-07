@@ -1,5 +1,6 @@
 """Admin paneli: mahsulot qo'shish, narx o'zgartirish, tugadi/bor belgilash, rasm, bo'limlar."""
 from functools import partial
+import re
 from html import escape as _escape
 
 escape = partial(_escape, quote=False)
@@ -45,6 +46,12 @@ class EditProduct(StatesGroup):
 
 
 class AddCategory(StatesGroup):
+    name = State()
+
+
+class VariantEdit(StatesGroup):
+    add = State()
+    price = State()
     name = State()
 
 
@@ -193,7 +200,12 @@ async def products_markup(cid: int) -> InlineKeyboardMarkup:
     rows = []
     for p in await db.get_products(cid):
         mark = "✅" if p["available"] else "⛔"
-        rows.append([(f"{mark} {p['name']} — {money(p['price'])}/{p['unit']}", f"pv:{p['id']}")])
+        vs = await db.get_variants(p["id"])
+        if vs:
+            label = f"{mark} {p['name']} ({len(vs)} tur)"
+        else:
+            label = f"{mark} {p['name']} — {money(p['price'])}/{p['unit']}"
+        rows.append([(label, f"pv:{p['id']}")])
     rows.append([("⬅️ Bo'limlar", "plb")])
     return ikb(rows)
 
@@ -222,21 +234,32 @@ async def list_back(cb: CallbackQuery):
     await cb.answer()
 
 
-def product_caption(p: dict, cat: dict | None) -> str:
+def product_caption(p: dict, cat: dict | None, variants: list[dict]) -> str:
     status = "✅ Sotuvda" if p["available"] else "⛔ Vaqtincha yo'q (savatga qo'shib bo'lmaydi)"
+    if variants:
+        vlines = "\n".join(f"  {'✅' if v['available'] else '⛔'} {escape(v['name'])} — {money(v['price'])}"
+                           for v in variants)
+        price_line = f"Turlari ({len(variants)}), narx 1 {escape(p['unit'])} uchun:\n{vlines}\n"
+    else:
+        price_line = f"Narx: <b>{money(p['price'])}</b> / {escape(p['unit'])}\n"
     return (f"{p['emoji'] or '🛍'} <b>{escape(p['name'])}</b>\n"
             f"Bo'lim: {escape(cat['name']) if cat else '—'}\n"
-            f"Narx: <b>{money(p['price'])}</b> / {escape(p['unit'])}\n"
+            f"{price_line}"
             f"Holat: {status}\n"
             f"Rasm: {'bor' if p['photo_file_id'] else 'yo‘q'}")
 
 
-def product_kb(p: dict) -> InlineKeyboardMarkup:
+def product_kb(p: dict, variants: list[dict]) -> InlineKeyboardMarkup:
     toggle = ("⛔ Tugadi deb belgilash", f"pt:{p['id']}") if p["available"] else \
         ("✅ Sotuvga qaytarish", f"pt:{p['id']}")
+    if variants:
+        price_row = [(f"🔀 Turlari ({len(variants)})", f"vl:{p['id']}"), ("🖼 Rasm", f"pf:{p['id']}")]
+    else:
+        price_row = [("💰 Narx", f"pp:{p['id']}"), ("🖼 Rasm", f"pf:{p['id']}")]
     return ikb([
         [toggle],
-        [("💰 Narx", f"pp:{p['id']}"), ("🖼 Rasm", f"pf:{p['id']}")],
+        price_row,
+        [("🔀 Turlar qo'shish", f"va:{p['id']}")] if not variants else [("➕ Tur qo'shish", f"va:{p['id']}")],
         [("✏️ Nomi", f"pn:{p['id']}"), ("🗑 O'chirish", f"pd:{p['id']}")],
         [("⬅️ Ro'yxatga", f"pl:{p['category_id']}")],
     ])
@@ -248,10 +271,12 @@ async def send_product_card(message: Message, pid: int):
         await message.answer("Mahsulot topilmadi.")
         return
     cat = await db.get_category(p["category_id"])
+    vs = await db.get_variants(pid)
     if p["photo_file_id"]:
-        await message.answer_photo(p["photo_file_id"], caption=product_caption(p, cat), reply_markup=product_kb(p))
+        await message.answer_photo(p["photo_file_id"], caption=product_caption(p, cat, vs),
+                                   reply_markup=product_kb(p, vs))
     else:
-        await message.answer(product_caption(p, cat), reply_markup=product_kb(p))
+        await message.answer(product_caption(p, cat, vs), reply_markup=product_kb(p, vs))
 
 
 @router.callback_query(F.data.startswith("pv:"))
@@ -272,10 +297,11 @@ async def product_toggle(cb: CallbackQuery):
     await db.update_product(pid, available=0 if p["available"] else 1)
     p = await db.get_product(pid)
     cat = await db.get_category(p["category_id"])
+    vs = await db.get_variants(pid)
     if cb.message.photo:
-        await cb.message.edit_caption(caption=product_caption(p, cat), reply_markup=product_kb(p))
+        await cb.message.edit_caption(caption=product_caption(p, cat, vs), reply_markup=product_kb(p, vs))
     else:
-        await cb.message.edit_text(product_caption(p, cat), reply_markup=product_kb(p))
+        await cb.message.edit_text(product_caption(p, cat, vs), reply_markup=product_kb(p, vs))
     await cb.answer("⛔ Vaqtincha yo'q" if not p["available"] else "✅ Sotuvda")
 
 
@@ -366,6 +392,181 @@ async def product_delete(cb: CallbackQuery):
     await cb.answer()
 
 
+# ---------- Turlar (masalan: Ko'katlar → Ukrop, Kashnich, Petrushka) ----------
+
+VARIANT_LINE = re.compile(r"^(.*?\D)[\s\-–—:=]*(\d[\d\s.,]*)\s*(so['’`ʻ]?m|sum|сум)?\.?\s*$", re.I)
+
+
+def parse_variant_lines(text: str, default_price: int) -> list[tuple[str, int]]:
+    """Har qator: "Ukrop 3000", "Ukrop - 3 000 so'm" yoki faqat "Ukrop" (mahsulot narxi olinadi)."""
+    result = []
+    for line in (text or "").splitlines():
+        line = line.strip().lstrip("-•*·").strip()
+        if not line:
+            continue
+        m = VARIANT_LINE.match(line)
+        price = parse_price(m.group(2)) if m else None
+        if m and price:
+            name = m.group(1).strip(" -–—:=")
+        else:
+            name, price = line, default_price
+        if name:
+            result.append((name[:40], price))
+    return result
+
+
+async def variants_markup(pid: int) -> InlineKeyboardMarkup:
+    rows = []
+    for v in await db.get_variants(pid):
+        mark = "✅" if v["available"] else "⛔"
+        rows.append([(f"{mark} {v['name']} — {money(v['price'])}", f"vv:{v['id']}")])
+    rows.append([("➕ Tur qo'shish", f"va:{pid}")])
+    rows.append([("⬅️ Mahsulotga", f"pv:{pid}")])
+    return ikb(rows)
+
+
+async def show_variants(message: Message, pid: int, edit: bool = False):
+    p = await db.get_product(pid)
+    text = (f"🔀 <b>{escape(p['name'])}</b> turlari (narx 1 {escape(p['unit'])} uchun)\n"
+            "✅ — sotuvda, ⛔ — tugagan. Turni bosib narxini o'zgartiring yoki tugadi deb belgilang.")
+    markup = await variants_markup(pid)
+    if edit and not message.photo:
+        await message.edit_text(text, reply_markup=markup)
+    else:
+        if edit:
+            await message.delete()
+        await message.answer(text, reply_markup=markup)
+
+
+@router.callback_query(F.data.startswith("vl:"))
+async def variants_list(cb: CallbackQuery):
+    await show_variants(cb.message, int(cb.data.split(":")[1]), edit=True)
+    await cb.answer()
+
+
+@router.callback_query(F.data.startswith("va:"))
+async def variant_add_ask(cb: CallbackQuery, state: FSMContext):
+    pid = int(cb.data.split(":")[1])
+    p = await db.get_product(pid)
+    await state.set_state(VariantEdit.add)
+    await state.update_data(pid=pid)
+    await cb.message.answer(
+        f"<b>{escape(p['name'])}</b> uchun turlarni yozing — <b>har birini yangi qatorda</b>, nomi va narxi bilan:\n\n"
+        "<code>Ukrop 3000\nKashnich 3000\nPetrushka 4000</code>\n\n"
+        f"Narx yozilmasa, mahsulot narxi ({money(p['price'])}) olinadi.",
+        reply_markup=cancel_kb())
+    await cb.answer()
+
+
+@router.message(VariantEdit.add, F.text)
+async def variant_add(message: Message, state: FSMContext):
+    pid = (await state.get_data())["pid"]
+    p = await db.get_product(pid)
+    items = parse_variant_lines(message.text, p["price"])
+    if not items:
+        await message.answer("Hech narsa topilmadi. Masalan: <code>Ukrop 3000</code>")
+        return
+    for name, price in items:
+        await db.add_variant(pid, name, price)
+    await state.clear()
+    added = "\n".join(f"• {escape(n)} — {money(pr)}" for n, pr in items)
+    await message.answer(f"✅ Qo'shildi:\n{added}", reply_markup=admin_kb())
+    await show_variants(message, pid)
+
+
+def variant_kb(v: dict) -> InlineKeyboardMarkup:
+    toggle = ("⛔ Tugadi deb belgilash", f"vt:{v['id']}") if v["available"] else \
+        ("✅ Sotuvga qaytarish", f"vt:{v['id']}")
+    return ikb([
+        [toggle],
+        [("💰 Narx", f"vp:{v['id']}"), ("✏️ Nomi", f"vn:{v['id']}")],
+        [("🗑 O'chirish", f"vd:{v['id']}"), ("⬅️ Turlar", f"vl:{v['product_id']}")],
+    ])
+
+
+async def variant_text(v: dict) -> str:
+    p = await db.get_product(v["product_id"])
+    return (f"🔀 <b>{escape(p['name'])} — {escape(v['name'])}</b>\n"
+            f"Narx: <b>{money(v['price'])}</b> / {escape(p['unit'])}\n"
+            f"Holat: {'✅ Sotuvda' if v['available'] else '⛔ Tugagan'}")
+
+
+@router.callback_query(F.data.startswith("vv:"))
+async def variant_view(cb: CallbackQuery):
+    v = await db.get_variant(int(cb.data.split(":")[1]))
+    if not v:
+        await cb.answer("Topilmadi", show_alert=True)
+        return
+    if cb.message.photo:
+        await cb.message.delete()
+        await cb.message.answer(await variant_text(v), reply_markup=variant_kb(v))
+    else:
+        await cb.message.edit_text(await variant_text(v), reply_markup=variant_kb(v))
+    await cb.answer()
+
+
+@router.callback_query(F.data.startswith("vt:"))
+async def variant_toggle(cb: CallbackQuery):
+    vid = int(cb.data.split(":")[1])
+    v = await db.get_variant(vid)
+    if not v:
+        await cb.answer("Topilmadi", show_alert=True)
+        return
+    await db.update_variant(vid, available=0 if v["available"] else 1)
+    v = await db.get_variant(vid)
+    await cb.message.edit_text(await variant_text(v), reply_markup=variant_kb(v))
+    await cb.answer("✅ Sotuvda" if v["available"] else "⛔ Tugagan")
+
+
+@router.callback_query(F.data.startswith("vp:"))
+async def variant_price_ask(cb: CallbackQuery, state: FSMContext):
+    await state.set_state(VariantEdit.price)
+    await state.update_data(vid=int(cb.data.split(":")[1]))
+    await cb.message.answer("Yangi narxni yozing:", reply_markup=cancel_kb())
+    await cb.answer()
+
+
+@router.message(VariantEdit.price, F.text)
+async def variant_price_set(message: Message, state: FSMContext):
+    price = parse_price(message.text)
+    if not price:
+        await message.answer("Faqat raqam yozing, masalan: <code>3000</code>")
+        return
+    vid = (await state.get_data())["vid"]
+    await db.update_variant(vid, price=price)
+    await state.clear()
+    v = await db.get_variant(vid)
+    await message.answer(f"✅ Narx yangilandi: {money(price)}", reply_markup=admin_kb())
+    await message.answer(await variant_text(v), reply_markup=variant_kb(v))
+
+
+@router.callback_query(F.data.startswith("vn:"))
+async def variant_name_ask(cb: CallbackQuery, state: FSMContext):
+    await state.set_state(VariantEdit.name)
+    await state.update_data(vid=int(cb.data.split(":")[1]))
+    await cb.message.answer("Yangi nomni yozing:", reply_markup=cancel_kb())
+    await cb.answer()
+
+
+@router.message(VariantEdit.name, F.text)
+async def variant_name_set(message: Message, state: FSMContext):
+    vid = (await state.get_data())["vid"]
+    await db.update_variant(vid, name=message.text.strip()[:40])
+    await state.clear()
+    v = await db.get_variant(vid)
+    await message.answer("✅ Nomi yangilandi", reply_markup=admin_kb())
+    await message.answer(await variant_text(v), reply_markup=variant_kb(v))
+
+
+@router.callback_query(F.data.startswith("vd:"))
+async def variant_delete(cb: CallbackQuery):
+    v = await db.get_variant(int(cb.data.split(":")[1]))
+    if v:
+        await db.delete_variant(v["id"])
+        await show_variants(cb.message, v["product_id"], edit=True)
+    await cb.answer("🗑 O'chirildi")
+
+
 # ---------- Bo'limlar ----------
 
 @router.message(F.text == BTN_CATS)
@@ -412,6 +613,6 @@ async def cat_delete(cb: CallbackQuery):
     await cb.answer()
 
 
-@router.message(StateFilter(AddProduct, EditProduct, AddCategory))
+@router.message(StateFilter(AddProduct, EditProduct, AddCategory, VariantEdit))
 async def wrong_input(message: Message):
     await message.answer("Kutilgan ma'lumotni yuboring yoki ❌ Bekor qilish ni bosing.")
