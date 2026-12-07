@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Do'kon</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f4f1);
+    --text: var(--tg-theme-text-color, #16210f);
+    --hint: var(--tg-theme-hint-color, #7c8577);
+    --accent: #2e9e4f;
+    --accent-dark: #22803e;
+    --danger: #d9473b;
+    --radius: 16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg2);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:15px}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  input,textarea{font:inherit;color:var(--text)}
+  .hidden{display:none!important}
+
+  header{position:sticky;top:0;z-index:5;background:var(--bg2);padding:12px 14px 6px}
+  .title{font-size:20px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .search{width:100%;padding:11px 14px;border-radius:12px;border:0;background:var(--bg);outline:none;
+    box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;padding:9px 16px;border-radius:999px;background:var(--bg);font-weight:600;white-space:nowrap;
+    box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .tab.active{background:var(--accent);color:#fff}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:8px 14px 110px}
+  @media(min-width:520px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .card{background:var(--bg);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;
+    box-shadow:0 1px 3px rgba(0,0,0,.06);position:relative}
+  .card .img{aspect-ratio:1/1;background:#eef5ea;display:flex;align-items:center;justify-content:center;
+    font-size:64px;overflow:hidden}
+  .card .img img{width:100%;height:100%;object-fit:cover}
+  .card .body{padding:10px 10px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+  .card .name{font-weight:600;line-height:1.25;min-height:2.5em}
+  .card .price{font-weight:700}
+  .card .price small{color:var(--hint);font-weight:500}
+  .card.off .img{filter:grayscale(1);opacity:.5}
+  .badge{position:absolute;top:8px;left:8px;background:var(--danger);color:#fff;font-size:12px;font-weight:700;
+    padding:4px 8px;border-radius:8px}
+  .add{margin-top:6px;width:100%;padding:9px;border-radius:12px;background:var(--accent);color:#fff;font-weight:600}
+  .add:disabled{background:var(--bg2);color:var(--hint);cursor:not-allowed}
+  .stepper{margin-top:6px;display:flex;align-items:center;justify-content:space-between;background:var(--bg2);
+    border-radius:12px;overflow:hidden}
+  .stepper button{width:40px;height:38px;font-size:20px;font-weight:700;color:var(--accent)}
+  .stepper span{font-weight:700}
+  .empty{grid-column:1/-1;text-align:center;color:var(--hint);padding:40px 0}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,var(--bg2) 30%);z-index:10}
+  .bar button{width:100%;padding:15px;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;font-size:16px;
+    display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 14px rgba(46,158,79,.35)}
+  .bar button:disabled{opacity:.6}
+
+  .page{padding:14px 14px 120px}
+  .page h2{margin:4px 0 12px;font-size:20px}
+  .box{background:var(--bg);border-radius:var(--radius);padding:4px 14px;margin-bottom:14px}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bg2)}
+  .row:last-child{border-bottom:0}
+  .row .thumb{width:48px;height:48px;border-radius:10px;background:#eef5ea;display:flex;align-items:center;
+    justify-content:center;font-size:28px;overflow:hidden;flex:0 0 48px}
+  .row .thumb img{width:100%;height:100%;object-fit:cover}
+  .row .info{flex:1;min-width:0}
+  .row .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .info small{color:var(--hint)}
+  .row .stepper{margin:0;width:118px}
+  .row .stepper button{width:36px;height:34px}
+  .total{display:flex;justify-content:space-between;font-weight:700;font-size:17px;padding:14px 0}
+  label{display:block;font-size:13px;color:var(--hint);margin:12px 0 6px}
+  .field{width:100%;padding:12px 14px;border-radius:12px;border:1px solid transparent;background:var(--bg2);outline:none}
+  .field:focus{border-color:var(--accent)}
+  textarea.field{resize:none;min-height:70px}
+  .phone-row{display:flex;gap:8px}
+  .phone-row .field{flex:1}
+  .chip{padding:0 12px;border-radius:12px;background:var(--bg2);color:var(--accent);font-weight:600;white-space:nowrap}
+  .box form{padding:4px 0 14px}
+  .err{background:#fde8e6;color:var(--danger);padding:10px 12px;border-radius:12px;margin-bottom:12px;font-weight:500}
+  .link{color:var(--accent);font-weight:600}
+  .done{text-align:center;padding:60px 24px}
+  .done .big{font-size:72px}
+  .done h2{margin:12px 0 8px}
+  .done p{color:var(--hint);line-height:1.45}
+  .loader{text-align:center;padding:80px 0;color:var(--hint)}
+</style>
+</head>
+<body>
+
+<div id="catalog">
+  <header>
+    <div class="title">🛒 <span id="shopName">Do'kon</span></div>
+    <input id="search" class="search" type="search" placeholder="🔍 Mahsulot qidirish...">
+    <div id="tabs" class="tabs"></div>
+  </header>
+  <div id="grid" class="grid"><div class="loader">Yuklanmoqda...</div></div>
+</div>
+
+<div id="cart" class="page hidden">
+  <h2>Savat</h2>
+  <div id="cartErr" class="err hidden"></div>
+  <div class="box" id="cartList"></div>
+  <div class="box">
+    <div class="total"><span>Jami:</span><span id="cartTotal">0</span></div>
+  </div>
+  <h2>Yetkazib berish</h2>
+  <div class="box">
+    <form id="form" onsubmit="return false">
+      <label for="fName">Ismingiz</label>
+      <input id="fName" class="field" autocomplete="name" placeholder="Ism">
+      <label for="fPhone">Telefon raqam</label>
+      <div class="phone-row">
+        <input id="fPhone" class="field" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67">
+        <button type="button" class="chip" id="sharePhone">📱 Ulashish</button>
+      </div>
+      <label for="fAddress">Manzil</label>
+      <textarea id="fAddress" class="field" placeholder="Mahalla, ko'cha, uy raqami, mo'ljal"></textarea>
+      <label for="fComment">Izoh (ixtiyoriy)</label>
+      <input id="fComment" class="field" placeholder="Masalan: soat 18:00 dan keyin olib keling">
+    </form>
+  </div>
+  <button class="link" id="backBtn" type="button">← Xaridni davom ettirish</button>
+</div>
+
+<div id="done" class="page hidden">
+  <div class="done">
+    <div class="big">✅</div>
+    <h2 id="doneTitle">Buyurtma qabul qilindi!</h2>
+    <p>Buyurtma tafsilotlari bot chatiga yuborildi. Operatorimiz tez orada siz bilan bog'lanadi.</p>
+    <p><button class="link" id="closeBtn" type="button">Yopish</button></p>
+  </div>
+</div>
+
+<div class="bar" id="bar"><button id="barBtn" type="button"><span id="barLeft">🛒 Savat</span><span id="barRight"></span></button></div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const state = { categories: [], products: [], byId: {}, cat: null, cart: {}, view: "catalog", sending: false };
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("ru-RU").replace(/ |,/g, " ") + " so'm";
+const step = p => p.unit === "kg" ? 0.5 : 1;
+const qtyStr = q => (Number.isInteger(q) ? q : q.toFixed(1).replace(/\.0$/, ""));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function store(key, val) {
+  try { if (val === undefined) return JSON.parse(localStorage.getItem(key) || "null");
+        localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; }
+}
+function haptic(type) { try { tg && tg.HapticFeedback.impactOccurred(type || "light"); } catch (e) {} }
+
+async function load() {
+  try {
+    const r = await fetch("/api/products", { cache: "no-store" });
+    const data = await r.json();
+    state.categories = data.categories;
+    state.products = data.products;
+    state.byId = Object.fromEntries(data.products.map(p => [p.id, p]));
+    $("shopName").textContent = data.shop;
+    document.title = data.shop;
+  } catch (e) {
+    $("grid").innerHTML = '<div class="empty">Internet bilan muammo. Qayta oching.</div>';
+    return;
+  }
+  // Saqlangan savat: yo'q yoki tugagan mahsulotlarni olib tashlash
+  const saved = store("cart_v1") || {};
+  for (const [id, q] of Object.entries(saved)) {
+    const p = state.byId[id];
+    if (p && p.available && q > 0) state.cart[id] = q;
+  }
+  const prof = store("profile_v1") || {};
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  $("fName").value = prof.name || (u ? [u.first_name, u.last_name].filter(Boolean).join(" ") : "");
+  $("fPhone").value = prof.phone || "";
+  $("fAddress").value = prof.address || "";
+  state.cat = state.categories.length ? state.categories[0].id : null;
+  renderTabs(); renderGrid(); renderBar();
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = state.categories.map(c =>
+    `<button class="tab ${c.id === state.cat ? "active" : ""}" data-cat="${c.id}">${esc(c.emoji)} ${esc(c.name)}</button>`
+  ).join("");
+}
+
+function thumb(p) {
+  return p.photo ? `<img src="${p.photo}" loading="lazy" alt="">` : esc(p.emoji || "🛍");
+}
+
+function controls(p) {
+  const q = state.cart[p.id] || 0;
+  if (!p.available) return `<button class="add" disabled>Vaqtincha yo'q</button>`;
+  if (!q) return `<button class="add" data-add="${p.id}">Savatga</button>`;
+  return `<div class="stepper"><button data-dec="${p.id}">−</button><span>${qtyStr(q)} ${esc(p.unit)}</span><button data-inc="${p.id}">+</button></div>`;
+}
+
+function renderGrid() {
+  const qtext = $("search").value.trim().toLowerCase();
+  let list = state.products;
+  if (qtext) list = list.filter(p => p.name.toLowerCase().includes(qtext));
+  else list = list.filter(p => p.category_id === state.cat);
+  // Bor mahsulotlar oldinda
+  list = [...list].sort((a, b) => (b.available - a.available));
+  if (!list.length) { $("grid").innerHTML = '<div class="empty">Bu yerda hozircha mahsulot yo\'q</div>'; return; }
+  $("grid").innerHTML = list.map(p => `
+    <div class="card ${p.available ? "" : "off"}" id="card-${p.id}">
+      ${p.available ? "" : '<div class="badge">Tugagan</div>'}
+      <div class="img">${thumb(p)}</div>
+      <div class="body">
+        <div class="name">${esc(p.name)}</div>
+        <div class="price">${fmt(p.price)} <small>/ ${esc(p.unit)}</small></div>
+        <div class="ctl">${controls(p)}</div>
+      </div>
+    </div>`).join("");
+}
+
+function updateCard(id) {
+  const card = document.querySelector(`#card-${id} .ctl`);
+  if (card) card.innerHTML = controls(state.byId[id]);
+}
+
+function cartTotal() {
+  let sum = 0, count = 0;
+  for (const [id, q] of Object.entries(state.cart)) { const p = state.byId[id]; if (p) { sum += p.price * q; count++; } }
+  return { sum, count };
+}
+
+function renderBar() {
+  const { sum, count } = cartTotal();
+  if (state.view === "done") { $("bar").classList.add("hidden"); return; }
+  if (state.view === "catalog") {
+    $("bar").classList.toggle("hidden", count === 0);
+    $("barLeft").textContent = `🛒 Savat (${count})`;
+    $("barRight").textContent = fmt(sum);
+  } else {
+    $("bar").classList.toggle("hidden", count === 0);
+    $("barLeft").textContent = state.sending ? "Yuborilmoqda..." : "✅ Buyurtma berish";
+    $("barRight").textContent = fmt(sum);
+    $("barBtn").disabled = state.sending;
+  }
+}
+
+function changeQty(id, dir) {
+  const p = state.byId[id];
+  if (!p || !p.available) return;
+  const s = step(p);
+  let q = (state.cart[id] || 0) + dir * s;
+  if (dir > 0 && !state.cart[id]) q = p.unit === "kg" ? 1 : 1;
+  q = Math.round(q * 10) / 10;
+  if (q <= 0) delete state.cart[id]; else state.cart[id] = Math.min(q, 999);
+  store("cart_v1", state.cart);
+  haptic();
+  updateCard(id);
+  if (state.view === "cart") renderCart();
+  renderBar();
+}
+
+function renderCart() {
+  const ids = Object.keys(state.cart);
+  if (!ids.length) {
+    $("cartList").innerHTML = '<div class="empty" style="padding:24px 0">Savat bo\'sh</div>';
+  } else {
+    $("cartList").innerHTML = ids.map(id => {
+      const p = state.byId[id], q = state.cart[id];
+      return `<div class="row">
+        <div class="thumb">${thumb(p)}</div>
+        <div class="info"><b>${esc(p.name)}</b><small>${fmt(p.price)} / ${esc(p.unit)} · ${fmt(p.price * q)}</small></div>
+        <div class="stepper"><button data-dec="${p.id}">−</button><span>${qtyStr(q)} ${esc(p.unit)}</span><button data-inc="${p.id}">+</button></div>
+      </div>`;
+    }).join("");
+  }
+  $("cartTotal").textContent = fmt(cartTotal().sum);
+}
+
+function show(view) {
+  state.view = view;
+  $("catalog").classList.toggle("hidden", view !== "catalog");
+  $("cart").classList.toggle("hidden", view !== "cart");
+  $("done").classList.toggle("hidden", view !== "done");
+  if (tg && tg.BackButton) { view === "cart" ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (view === "cart") { $("cartErr").classList.add("hidden"); renderCart(); }
+  if (view === "catalog") renderGrid();
+  renderBar();
+  window.scrollTo(0, 0);
+}
+
+function showErr(msg) {
+  $("cartErr").textContent = msg;
+  $("cartErr").classList.remove("hidden");
+  window.scrollTo(0, 0);
+  try { tg && tg.HapticFeedback.notificationOccurred("error"); } catch (e) {}
+}
+
+async function submitOrder() {
+  if (state.sending) return;
+  const name = $("fName").value.trim(), phone = $("fPhone").value.trim(),
+        address = $("fAddress").value.trim(), comment = $("fComment").value.trim();
+  if (!name) return showErr("Ismingizni kiriting");
+  if (!/^\+?\d{9,13}$/.test(phone.replace(/[\s\-()]/g, ""))) return showErr("Telefon raqamni to'g'ri kiriting: +998901234567");
+  if (address.length < 5) return showErr("Manzilni to'liqroq yozing");
+  if (!tg || !tg.initData) return showErr("Do'konni Telegram bot orqali oching");
+  store("profile_v1", { name, phone, address });
+  const items = Object.entries(state.cart).map(([id, qty]) => ({ id: Number(id), qty }));
+  state.sending = true; renderBar();
+  try {
+    const r = await fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: tg.initData, items, name, phone, address, comment }) });
+    const data = await r.json();
+    if (!data.ok) {
+      if (data.unavailable) {
+        for (const id of data.unavailable) { delete state.cart[id]; if (state.byId[id]) state.byId[id].available = false; }
+        store("cart_v1", state.cart); renderCart();
+      }
+      showErr(data.error || "Xatolik yuz berdi");
+      return;
+    }
+    state.cart = {}; store("cart_v1", {});
+    $("doneTitle").textContent = `Buyurtma #${data.order_id} qabul qilindi!`;
+    try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    show("done");
+  } catch (e) {
+    showErr("Internet bilan muammo. Qayta urinib ko'ring.");
+  } finally {
+    state.sending = false; renderBar();
+  }
+}
+
+// Hodisalar
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.cat) { state.cat = Number(t.dataset.cat); $("search").value = ""; renderTabs(); renderGrid(); return; }
+  if (t.dataset.add) return changeQty(t.dataset.add, 1);
+  if (t.dataset.inc) return changeQty(t.dataset.inc, 1);
+  if (t.dataset.dec) return changeQty(t.dataset.dec, -1);
+});
+$("search").addEventListener("input", renderGrid);
+$("barBtn").addEventListener("click", () => state.view === "catalog" ? show("cart") : submitOrder());
+$("backBtn").addEventListener("click", () => show("catalog"));
+$("closeBtn").addEventListener("click", () => tg ? tg.close() : show("catalog"));
+if (tg && tg.BackButton) tg.BackButton.onClick(() => show("catalog"));
+
+$("sharePhone").addEventListener("click", () => {
+  if (!tg || !tg.requestContact) return showErr("Raqamni qo'lda kiriting");
+  tg.requestContact((ok, res) => {
+    const c = res && res.responseUnsafe && res.responseUnsafe.contact;
+    if (ok && c && c.phone_number) {
+      $("fPhone").value = c.phone_number.startsWith("+") ? c.phone_number : "+" + c.phone_number;
+    } else if (!ok) {
+      showErr("Raqamni qo'lda kiriting");
+    }
+  });
+});
+
+load();
+</script>
+</body>
+</html>
