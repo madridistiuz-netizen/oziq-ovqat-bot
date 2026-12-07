@@ -126,13 +126,13 @@ async def api_order(request: web.Request):
             unavailable.append(key)
             continue
         has_variants = bool(await db.get_variants(pid))
-        name, price = p["name"], p["price"]
+        item_name, price = p["name"], p["price"]
         if has_variants:
             v = await db.get_variant(vid) if vid else None
             if not v or v["product_id"] != pid or not v["available"]:
                 unavailable.append(key)
                 continue
-            name, price = f"{p['name']} — {v['name']}", v["price"]
+            item_name, price = f"{p['name']} — {v['name']}", v["price"]
         elif vid:
             unavailable.append(key)
             continue
@@ -142,7 +142,7 @@ async def api_order(request: web.Request):
             continue
         s = int(round(price * qty))
         total += s
-        items.append({"id": pid, "variant_id": vid if has_variants else None, "name": name,
+        items.append({"id": pid, "variant_id": vid if has_variants else None, "name": item_name,
                       "unit": p["unit"], "price": price, "qty": qty, "sum": s})
 
     if unavailable:
