@@ -153,10 +153,10 @@ async def daily_report_loop(bot) -> None:
     import asyncio
     import logging
 
-    from config import ADMIN_IDS, ORDERS_CHANNEL_ID, REPORT_TIME, REPORT_TO
+    from config import ADMIN_IDS, ORDERS_CHANNEL_ID, REPORT_TIME, REPORT_TO, STATS_ENABLED
 
     log = logging.getLogger("daily_report")
-    if REPORT_TO == "off":
+    if not STATS_ENABLED or REPORT_TO == "off":
         return
     try:
         hh, mm = (int(x) for x in REPORT_TIME.split(":"))

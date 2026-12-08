@@ -50,6 +50,7 @@ Narxlar har doim serverda qayta hisoblanadi. Mini App so'rovlari Telegram imzosi
 | `ORDERS_CHANNEL_ID` | `-1001234567890` | buyurtmalar kanali |
 | `DATA_DIR` | `/data` | Volume yo'li |
 | `WEBAPP_URL` | `https://xxx.up.railway.app` | bo'sh qolsa, Railway domeni avtomatik olinadi |
+| `STATS_ENABLED` | `1` | 📊 Hisobot bo'limi va kunlik hisobotni yoqadi (yo'q bo'lsa — o'chiq) |
 | `REPORT_TIME` | `22:00` | kunlik avtomatik hisobot vaqti (Toshkent) |
 | `REPORT_TO` | `admins` | hisobot kimga: `admins`, `channel`, `both` yoki `off` |
 | `SHOP_NAME` | `Oziq-ovqat do'koni` | Mini App sarlavhasi |

@@ -13,7 +13,7 @@ from aiogram.types import (CallbackQuery, InlineKeyboardButton, InlineKeyboardMa
                            ReplyKeyboardMarkup)
 
 import db
-from config import ADMIN_IDS, UNITS
+from config import ADMIN_IDS, STATS_ENABLED, UNITS
 from orders import money
 
 router = Router(name="admin")
@@ -58,7 +58,7 @@ class VariantEdit(StatesGroup):
 def admin_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text=BTN_ADD), KeyboardButton(text=BTN_LIST)],
-                  [KeyboardButton(text=BTN_CATS), KeyboardButton(text="📊 Hisobot")]],
+                  [KeyboardButton(text=BTN_CATS)] + ([KeyboardButton(text="📊 Hisobot")] if STATS_ENABLED else [])],
         resize_keyboard=True,
     )
 
@@ -90,7 +90,8 @@ async def admin_start(message: Message, state: FSMContext):
         "• <b>Mahsulot qo'shish</b> — yangi mahsulot rasmi bilan\n"
         "• <b>Mahsulotlar</b> — narxni o'zgartirish, \"tugadi\" deb belgilash, rasm almashtirish\n"
         "• <b>Bo'limlar</b> — yangi bo'lim ochish\n"
-        "• <b>Hisobot</b> — bugun / hafta / oy bo'yicha buyurtmalar, mijozlar va tushum\n\n"
+        + ("• <b>Hisobot</b> — bugun / hafta / oy bo'yicha buyurtmalar, mijozlar va tushum\n" if STATS_ENABLED else "")
+        + "\n"
         "Buyurtmalar kanalga tushadi. Mijozga javob berish uchun kanaldagi buyurtmaga reply qiling.",
         reply_markup=admin_kb(),
     )

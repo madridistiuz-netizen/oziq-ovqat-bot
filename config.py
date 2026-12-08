@@ -37,3 +37,6 @@ UNITS = ["kg", "dona", "bog'", "litr", "qadoq"]
 # Kunlik hisobot: vaqt (Toshkent) va kimga — admins | channel | both | off
 REPORT_TIME = os.getenv("REPORT_TIME", "22:00").strip()
 REPORT_TO = os.getenv("REPORT_TO", "admins").strip().lower()
+
+# 📊 Hisobot bo'limi va kunlik avtomatik hisobot. Yoqish uchun Railway'da STATS_ENABLED=1 qo'ying.
+STATS_ENABLED = os.getenv("STATS_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on", "ha")
